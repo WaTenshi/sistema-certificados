@@ -1502,8 +1502,7 @@ textarea:focus-visible {
   font-size: 8px;
 }
 
-.word-sence-manual-field,
-.word-evaluation-label-field {
+.word-sence-manual-field {
   min-width: 0;
   grid-column: 1 / -1;
   display: grid;
@@ -1516,8 +1515,7 @@ textarea:focus-visible {
   border-radius: 9px;
 }
 
-.word-sence-manual-field > span,
-.word-evaluation-label-field > span {
+.word-sence-manual-field > span {
   color: var(--ink-500);
   font-size: 8px;
   font-weight: 800;
@@ -1525,8 +1523,7 @@ textarea:focus-visible {
   text-transform: uppercase;
 }
 
-.word-sence-manual-field input,
-.word-evaluation-label-field input {
+.word-sence-manual-field input {
   width: 100%;
   height: 30px;
   min-width: 0;
@@ -1539,14 +1536,12 @@ textarea:focus-visible {
   font-weight: 700;
 }
 
-.word-sence-manual-field input:disabled,
-.word-evaluation-label-field input:disabled {
+.word-sence-manual-field input:disabled {
   color: var(--ink-500);
   background: var(--surface-soft);
 }
 
-.word-sence-manual-field small,
-.word-evaluation-label-field small {
+.word-sence-manual-field small {
   min-width: 0;
   color: var(--ink-500);
   font-size: 8px;
@@ -1595,6 +1590,37 @@ textarea:focus-visible {
   table-layout: fixed;
   max-width: none !important;
   box-sizing: border-box;
+}
+
+.word-editable-header,
+.word-editable-value {
+  cursor: text;
+}
+
+.word-editable-header:hover,
+.word-editable-header:focus-visible,
+.word-editable-value:hover,
+.word-editable-value:focus-visible {
+  outline: 2px solid var(--blue-700);
+  outline-offset: -2px;
+}
+
+.word-manual-value {
+  box-shadow: inset 0 -2px var(--blue-700);
+}
+
+.word-table-header-input {
+  position: fixed;
+  z-index: 1000;
+  width: 224px;
+  height: 34px;
+  padding: 5px 9px;
+  color: var(--ink-900);
+  background: #fff;
+  border: 2px solid var(--blue-700);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgb(26 43 66 / 24%);
+  font: 700 13px Arial, sans-serif;
 }
 
 .word-resizable-cell {
@@ -2067,13 +2093,11 @@ textarea:focus-visible {
     grid-column: 1 / -1;
   }
 
-  .word-sence-manual-field,
-  .word-evaluation-label-field {
+  .word-sence-manual-field {
     grid-template-columns: minmax(145px, 190px) minmax(180px, 1fr);
   }
 
-  .word-sence-manual-field small,
-  .word-evaluation-label-field small {
+  .word-sence-manual-field small {
     grid-column: 2;
   }
 }
@@ -2214,13 +2238,11 @@ textarea:focus-visible {
     grid-template-columns: 1fr;
   }
 
-  .word-sence-manual-field,
-  .word-evaluation-label-field {
+  .word-sence-manual-field {
     grid-template-columns: 1fr;
   }
 
-  .word-sence-manual-field small,
-  .word-evaluation-label-field small {
+  .word-sence-manual-field small {
     grid-column: auto;
   }
 

@@ -81,7 +81,8 @@ export default function App() {
             wordTableLayout={workspace.wordTableLayout}
             wordSenceCodeEnabled={workspace.wordSenceCodeEnabled}
             wordSenceCodeManual={workspace.wordSenceCodeManual}
-            wordEvaluationLabel={workspace.wordEvaluationLabel}
+            wordTableHeaderLabels={workspace.wordTableHeaderLabels}
+            wordTableValueOverrides={workspace.selectedWordTableValueOverrides}
             busy={workspace.busy}
             onLayoutChange={workspace.setCertificateLayout}
             onTextChange={workspace.setCertificateTexts}
@@ -89,7 +90,8 @@ export default function App() {
             onWordTableLayoutChange={workspace.setWordTableLayout}
             onWordSenceCodeChange={workspace.setWordSenceCodeEnabled}
             onWordSenceCodeManualChange={workspace.setWordSenceCodeManual}
-            onWordEvaluationLabelChange={workspace.setWordEvaluationLabel}
+            onWordTableHeaderLabelsChange={workspace.setWordTableHeaderLabels}
+            onWordTableValueChange={workspace.changeWordTableValue}
             onDownloadCurrent={() => void workspace.downloadCurrent()}
             onDownloadAll={() => void workspace.downloadAll()}
           />

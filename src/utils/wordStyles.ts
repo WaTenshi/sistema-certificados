@@ -22,6 +22,23 @@ export type WordDataStyles = Record<WordDataFieldKey, WordDataFieldStyle>
 
 export type WordTableFieldKey = 'rut' | 'nombre' | 'nota' | 'asistencia' | 'evaluacion'
 
+export type WordTableHeaderLabels = Record<WordTableFieldKey, string>
+export type WordTableValueOverrides = Partial<Record<WordTableFieldKey, string>>
+
+export const defaultWordTableHeaderLabels: WordTableHeaderLabels = {
+  rut: 'RUT',
+  nombre: 'Nombre',
+  nota: 'Nota',
+  asistencia: 'Asistencia',
+  evaluacion: 'Evaluación',
+}
+
+export const wordTableFields = Object.keys(defaultWordTableHeaderLabels) as WordTableFieldKey[]
+
+export function copyDefaultWordTableHeaderLabels(): WordTableHeaderLabels {
+  return { ...defaultWordTableHeaderLabels }
+}
+
 export interface WordTableLayout {
   columnWidths: Partial<Record<WordTableFieldKey, number>>
   dataRowHeight?: number

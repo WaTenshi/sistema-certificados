@@ -19,7 +19,10 @@ import {
   wordFontFamilies,
   type WordDataFieldKey,
   type WordDataStyles,
+  type WordTableFieldKey,
+  type WordTableHeaderLabels,
   type WordTableLayout,
+  type WordTableValueOverrides,
 } from '../utils/wordStyles'
 import { ImageCertificatePreview, WordCertificatePreview } from './CertificatePreview'
 import { Icon } from './Icon'
@@ -351,14 +354,12 @@ function WordStyleEditor({
   tableLayout,
   senceCodeEnabled,
   senceCodeManual,
-  evaluationLabel,
   busy,
   onSelectField,
   onChange,
   onTableLayoutChange,
   onSenceCodeChange,
   onSenceCodeManualChange,
-  onEvaluationLabelChange,
   onReset,
   onResetTableLayout,
 }: {
@@ -367,14 +368,12 @@ function WordStyleEditor({
   tableLayout: WordTableLayout
   senceCodeEnabled: boolean
   senceCodeManual: string
-  evaluationLabel: string
   busy: boolean
   onSelectField: (field: WordDataFieldKey) => void
   onChange: Dispatch<SetStateAction<WordDataStyles>>
   onTableLayoutChange: Dispatch<SetStateAction<WordTableLayout>>
   onSenceCodeChange: (enabled: boolean) => void
   onSenceCodeManualChange: (value: string) => void
-  onEvaluationLabelChange: (value: string) => void
   onReset: () => void
   onResetTableLayout: () => void
 }) {
@@ -472,17 +471,6 @@ function WordStyleEditor({
       <button type="button" className="word-style-reset" disabled={busy} onClick={onResetTableLayout}>
         Restablecer celdas
       </button>
-      <label className="word-evaluation-label-field">
-        <span>Título de evaluación</span>
-        <input
-          type="text"
-          value={evaluationLabel}
-          disabled={busy}
-          placeholder="Evaluación"
-          onChange={(event) => onEvaluationLabelChange(event.target.value)}
-        />
-        <small>Solo cambia el encabezado; el resultado seguirá viniendo desde el Excel.</small>
-      </label>
       <label className="word-sence-manual-field">
         <span>Código SENCE para todos</span>
         <input
@@ -512,7 +500,8 @@ export function PreviewPanel({
   wordTableLayout,
   wordSenceCodeEnabled,
   wordSenceCodeManual,
-  wordEvaluationLabel,
+  wordTableHeaderLabels,
+  wordTableValueOverrides,
   busy,
   onLayoutChange,
   onTextChange,
@@ -520,7 +509,8 @@ export function PreviewPanel({
   onWordTableLayoutChange,
   onWordSenceCodeChange,
   onWordSenceCodeManualChange,
-  onWordEvaluationLabelChange,
+  onWordTableHeaderLabelsChange,
+  onWordTableValueChange,
   onDownloadCurrent,
   onDownloadAll,
 }: {
@@ -537,7 +527,8 @@ export function PreviewPanel({
   wordTableLayout: WordTableLayout
   wordSenceCodeEnabled: boolean
   wordSenceCodeManual: string
-  wordEvaluationLabel: string
+  wordTableHeaderLabels: WordTableHeaderLabels
+  wordTableValueOverrides: WordTableValueOverrides
   busy: boolean
   onLayoutChange: Dispatch<SetStateAction<CertificateLayout>>
   onTextChange: Dispatch<SetStateAction<CertificateTextContent>>
@@ -545,7 +536,8 @@ export function PreviewPanel({
   onWordTableLayoutChange: Dispatch<SetStateAction<WordTableLayout>>
   onWordSenceCodeChange: (enabled: boolean) => void
   onWordSenceCodeManualChange: (value: string) => void
-  onWordEvaluationLabelChange: (value: string) => void
+  onWordTableHeaderLabelsChange: Dispatch<SetStateAction<WordTableHeaderLabels>>
+  onWordTableValueChange: (field: WordTableFieldKey, value: string | null) => void
   onDownloadCurrent: () => void
   onDownloadAll: () => void
 }) {
@@ -711,7 +703,10 @@ export function PreviewPanel({
               dataStyles={wordDataStyles}
               includeSenceCode={wordSenceCodeEnabled}
               senceCodeOverride={wordSenceCodeManual}
-              evaluationLabel={wordEvaluationLabel}
+              headerLabels={wordTableHeaderLabels}
+              onHeaderLabelsChange={onWordTableHeaderLabelsChange}
+              valueOverrides={wordTableValueOverrides}
+              onValueOverrideChange={onWordTableValueChange}
               tableLayout={wordTableLayout}
               onTableLayoutChange={onWordTableLayoutChange}
               current={selectedIndex + 1}
@@ -746,14 +741,12 @@ export function PreviewPanel({
           tableLayout={wordTableLayout}
           senceCodeEnabled={wordSenceCodeEnabled}
           senceCodeManual={wordSenceCodeManual}
-          evaluationLabel={wordEvaluationLabel}
           busy={busy}
           onSelectField={setSelectedWordField}
           onChange={onWordDataStylesChange}
           onTableLayoutChange={onWordTableLayoutChange}
           onSenceCodeChange={onWordSenceCodeChange}
           onSenceCodeManualChange={onWordSenceCodeManualChange}
-          onEvaluationLabelChange={onWordEvaluationLabelChange}
           onReset={() => onWordDataStylesChange(copyDefaultWordDataStyles())}
           onResetTableLayout={() => onWordTableLayoutChange(copyDefaultWordTableLayout())}
         />

@@ -5,11 +5,15 @@ import JSZip from 'jszip'
 import type { Student } from '../types'
 import {
   copyDefaultWordDataStyles,
+  copyDefaultWordTableHeaderLabels,
+  defaultWordTableHeaderLabels,
   type WordDataFieldKey,
   type WordDataFieldStyle,
   type WordDataStyles,
   type WordTableFieldKey,
+  type WordTableHeaderLabels,
   type WordTableLayout,
+  type WordTableValueOverrides,
 } from '../utils/wordStyles'
 import { updateActiveTableGrid } from '../utils/wordTableXml'
 
@@ -261,8 +265,9 @@ function fillParticipantTable(
   xml: string,
   student: Student,
   styles: WordDataStyles,
-  evaluationLabel: string,
+  headerLabels: WordTableHeaderLabels,
   tableLayout: WordTableLayout,
+  valueOverrides: WordTableValueOverrides,
 ): string {
   return xml.replace(/<w:tbl[\s\S]*?<\/w:tbl>/g, (table) => {
     const rows = tableRows(table)
@@ -282,11 +287,11 @@ function fillParticipantTable(
     const originalHeaderCells = rowCells(rows[headerRowIndex])
     const headerCells = originalHeaderCells.map((cell) => normalizeText(textFromXml(cell)))
     const valueByHeader: Record<string, { field: WordDataFieldKey, value: string }> = {
-      rut: { field: 'rut', value: student.rut },
-      nombre: { field: 'nombre', value: `${student.nombres} ${student.apellidos}` },
-      nota: { field: 'nota', value: student.nota ?? '' },
-      asistencia: { field: 'asistencia', value: student.asistencia ?? '' },
-      evaluacion: { field: 'evaluacion', value: student.evaluacion ?? '' },
+      rut: { field: 'rut', value: valueOverrides.rut ?? student.rut },
+      nombre: { field: 'nombre', value: valueOverrides.nombre ?? `${student.nombres} ${student.apellidos}` },
+      nota: { field: 'nota', value: valueOverrides.nota ?? student.nota ?? '' },
+      asistencia: { field: 'asistencia', value: valueOverrides.asistencia ?? student.asistencia ?? '' },
+      evaluacion: { field: 'evaluacion', value: valueOverrides.evaluacion ?? student.evaluacion ?? '' },
     }
     const dataCells = rowCells(rows[headerRowIndex + 1])
     if (!dataCells.length) return table
@@ -300,8 +305,10 @@ function fillParticipantTable(
 
     let headerRow = rows[headerRowIndex]
     originalHeaderCells.forEach((cell, index) => {
-      if (headerCells[index] !== 'evaluacion') return
-      headerRow = headerRow.replace(cell, replaceCellTextPreservingStyle(cell, evaluationLabel))
+      const field = headerCells[index] as WordTableFieldKey
+      if (!tableFieldKeys.has(field)) return
+      const label = headerLabels[field].trim() || defaultWordTableHeaderLabels[field]
+      headerRow = headerRow.replace(cell, replaceCellTextPreservingStyle(cell, label))
     })
 
     const filledTable = table
@@ -318,8 +325,9 @@ export async function fillWordTemplate(
   dataStyles: WordDataStyles = copyDefaultWordDataStyles(),
   includeSenceCode = false,
   senceCodeOverride = '',
-  evaluationLabel = 'Evaluación',
+  headerLabels: WordTableHeaderLabels = copyDefaultWordTableHeaderLabels(),
   tableLayout: WordTableLayout = { columnWidths: {} },
+  valueOverrides: WordTableValueOverrides = {},
 ): Promise<ArrayBuffer> {
   const zip = await JSZip.loadAsync(template)
   const documentFile = zip.file('word/document.xml')
@@ -346,7 +354,7 @@ export async function fillWordTemplate(
   xml = injectInParagraphId(xml, '77EE5041', student.nota ?? '', dataStyles.nota)
   xml = injectInParagraphId(xml, '0C89B983', student.asistencia ?? '', dataStyles.asistencia)
   xml = injectInParagraphId(xml, '1A9E9FA6', student.evaluacion ?? '', dataStyles.evaluacion)
-  xml = fillParticipantTable(xml, student, dataStyles, evaluationLabel.trim() || 'Evaluación', tableLayout)
+  xml = fillParticipantTable(xml, student, dataStyles, headerLabels, tableLayout, valueOverrides)
 
   zip.file('word/document.xml', xml)
   return zip.generateAsync({ type: 'arraybuffer' })
@@ -402,8 +410,9 @@ export async function renderFilledWordTemplate(
   dataStyles?: WordDataStyles,
   includeSenceCode = false,
   senceCodeOverride = '',
-  evaluationLabel = 'Evaluación',
+  headerLabels: WordTableHeaderLabels = copyDefaultWordTableHeaderLabels(),
   tableLayout: WordTableLayout = { columnWidths: {} },
+  valueOverrides: WordTableValueOverrides = {},
 ): Promise<void> {
   container.replaceChildren()
   const documentBuffer = await fillWordTemplate(
@@ -412,8 +421,9 @@ export async function renderFilledWordTemplate(
     dataStyles,
     includeSenceCode,
     senceCodeOverride,
-    evaluationLabel,
+    headerLabels,
     tableLayout,
+    valueOverrides,
   )
   await renderAsync(documentBuffer, container, container, renderOptions)
   await waitForImages(container)
@@ -426,8 +436,9 @@ export async function wordTemplateToPdfBlob(
   dataStyles?: WordDataStyles,
   includeSenceCode = false,
   senceCodeOverride = '',
-  evaluationLabel = 'Evaluación',
+  headerLabels: WordTableHeaderLabels = copyDefaultWordTableHeaderLabels(),
   tableLayout: WordTableLayout = { columnWidths: {} },
+  valueOverrides: WordTableValueOverrides = {},
 ): Promise<Blob> {
   const renderHost = document.createElement('div')
   renderHost.className = 'word-pdf-render-host'
@@ -443,8 +454,9 @@ export async function wordTemplateToPdfBlob(
       dataStyles,
       includeSenceCode,
       senceCodeOverride,
-      evaluationLabel,
+      headerLabels,
       tableLayout,
+      valueOverrides,
     )
     const pages = Array.from(renderHost.querySelectorAll<HTMLElement>('section.docx'))
     if (!pages.length) throw new Error('No se pudieron detectar las páginas de la plantilla Word.')

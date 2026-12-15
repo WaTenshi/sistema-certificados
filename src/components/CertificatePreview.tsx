@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type PointerEvent, type SetStateAction } from 'react'
 import { renderFilledWordTemplate } from '../services/word'
 import type { Student } from '../types'
-import type { WordDataStyles, WordTableFieldKey, WordTableLayout } from '../utils/wordStyles'
+import {
+  defaultWordTableHeaderLabels,
+  wordTableFields,
+  type WordDataStyles,
+  type WordTableFieldKey,
+  type WordTableHeaderLabels,
+  type WordTableLayout,
+  type WordTableValueOverrides,
+} from '../utils/wordStyles'
 import {
   certificateFieldText,
   formatCertificateFieldText,
@@ -152,7 +160,10 @@ export function WordCertificatePreview({
   dataStyles,
   includeSenceCode,
   senceCodeOverride,
-  evaluationLabel,
+  headerLabels,
+  onHeaderLabelsChange,
+  valueOverrides,
+  onValueOverrideChange,
   tableLayout,
   onTableLayoutChange,
   current,
@@ -163,7 +174,10 @@ export function WordCertificatePreview({
   dataStyles: WordDataStyles
   includeSenceCode: boolean
   senceCodeOverride: string
-  evaluationLabel: string
+  headerLabels: WordTableHeaderLabels
+  onHeaderLabelsChange: Dispatch<SetStateAction<WordTableHeaderLabels>>
+  valueOverrides: WordTableValueOverrides
+  onValueOverrideChange: (field: WordTableFieldKey, value: string | null) => void
   tableLayout: WordTableLayout
   onTableLayoutChange: (updater: (current: WordTableLayout) => WordTableLayout) => void
   current: number
@@ -179,6 +193,7 @@ export function WordCertificatePreview({
 
     setRenderError('')
     const cleanups: Array<() => void> = []
+    let activeCellInput: HTMLInputElement | null = null
 
     void renderFilledWordTemplate(
       container,
@@ -187,8 +202,9 @@ export function WordCertificatePreview({
       dataStyles,
       includeSenceCode,
       senceCodeOverride,
-      evaluationLabel,
+      headerLabels,
       tableLayout,
+      valueOverrides,
     ).then(() => {
       if (cancelled) return
 
@@ -198,28 +214,106 @@ export function WordCertificatePreview({
         .toLowerCase()
         .replace(/\s+/g, ' ')
         .trim()
-      const fields = new Set<WordTableFieldKey>(['rut', 'nombre', 'nota', 'asistencia', 'evaluacion'])
-      const table = Array.from(container.querySelectorAll<HTMLTableElement>('table')).find((candidate) => {
-        const firstRows = Array.from(candidate.rows)
-        return firstRows.some((row) => {
-          const labels = Array.from(row.cells).map((cell) => normalize(cell.textContent ?? ''))
-          return ['rut', 'nombre', 'nota', 'asistencia', 'evaluacion'].every((label) => labels.includes(label))
+      const expectedHeaders = wordTableFields.map((field) => normalize(
+        headerLabels[field].trim() || defaultWordTableHeaderLabels[field],
+      ))
+      const matchesHeaderRow = (row: HTMLTableRowElement) => {
+        const labels = Array.from(row.cells).map((cell) => normalize(cell.textContent ?? ''))
+        const remaining = [...expectedHeaders]
+        return labels.length === expectedHeaders.length && labels.every((label) => {
+          const matchIndex = remaining.indexOf(label)
+          if (matchIndex < 0) return false
+          remaining.splice(matchIndex, 1)
+          return true
         })
+      }
+      const table = Array.from(container.querySelectorAll<HTMLTableElement>('table')).find((candidate) => {
+        return Array.from(candidate.rows).some(matchesHeaderRow)
       })
       if (!table) return
 
       const rows = Array.from(table.rows)
-      const headerIndex = rows.findIndex((row) => {
-        const labels = Array.from(row.cells).map((cell) => normalize(cell.textContent ?? ''))
-        return ['rut', 'nombre', 'nota', 'asistencia', 'evaluacion'].every((label) => labels.includes(label))
-      })
+      const headerIndex = rows.findIndex(matchesHeaderRow)
       const headerRow = rows[headerIndex]
       const dataRow = rows[headerIndex + 1]
       if (!headerRow || !dataRow) return
 
       table.classList.add('word-resizable-table')
       dataRow.classList.add('word-resizable-data-row')
-      const headers = Array.from(headerRow.cells).map((cell) => normalize(cell.textContent ?? ''))
+      const remainingFields = [...wordTableFields]
+      const fieldsByColumn = Array.from(headerRow.cells).map((cell) => {
+        const label = normalize(cell.textContent ?? '')
+        const matchIndex = remainingFields.findIndex((field) => normalize(
+          headerLabels[field].trim() || defaultWordTableHeaderLabels[field],
+        ) === label)
+        return matchIndex < 0 ? null : remainingFields.splice(matchIndex, 1)[0]
+      })
+      const openEditor = (
+        cell: HTMLTableCellElement,
+        value: string,
+        label: string,
+        onSave: (nextValue: string) => void,
+      ) => {
+        if (activeCellInput) return
+        const input = document.createElement('input')
+        input.type = 'text'
+        input.className = 'word-table-header-input'
+        input.value = value
+        input.setAttribute('aria-label', label)
+        const bounds = cell.getBoundingClientRect()
+        input.style.left = `${Math.max(8, Math.min(bounds.left, window.innerWidth - 232))}px`
+        input.style.top = `${Math.max(8, bounds.bottom + 38 > window.innerHeight ? bounds.top - 38 : bounds.bottom + 4)}px`
+        document.body.appendChild(input)
+        activeCellInput = input
+
+        const close = (save: boolean) => {
+          if (activeCellInput !== input) return
+          activeCellInput = null
+          input.remove()
+          if (save) onSave(input.value)
+        }
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') close(true)
+          if (event.key === 'Escape') close(false)
+        })
+        input.addEventListener('blur', () => close(true))
+        input.focus()
+        input.select()
+      }
+      Array.from(headerRow.cells).forEach((cell, index) => {
+        const field = fieldsByColumn[index]
+        if (!field) return
+
+        cell.classList.add('word-editable-header')
+        cell.tabIndex = 0
+        cell.title = 'Haz clic para cambiar este encabezado'
+        cell.setAttribute('aria-label', `Editar encabezado ${headerLabels[field].trim() || defaultWordTableHeaderLabels[field]}`)
+
+        const startEditing = () => {
+          openEditor(
+            cell,
+            headerLabels[field].trim() || defaultWordTableHeaderLabels[field],
+            `Nuevo nombre del encabezado ${defaultWordTableHeaderLabels[field]}`,
+            (nextValue) => {
+              const label = nextValue.trim() || defaultWordTableHeaderLabels[field]
+              if (label !== headerLabels[field]) onHeaderLabelsChange((current) => ({ ...current, [field]: label }))
+            },
+          )
+        }
+        const onClick = () => startEditing()
+        const onKeyDown = (event: KeyboardEvent) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            startEditing()
+          }
+        }
+        cell.addEventListener('click', onClick)
+        cell.addEventListener('keydown', onKeyDown)
+        cleanups.push(() => {
+          cell.removeEventListener('click', onClick)
+          cell.removeEventListener('keydown', onKeyDown)
+        })
+      })
       const workingColumnWidths = Array.from(headerRow.cells).map((cell) => cell.offsetWidth)
       const page = table.closest<HTMLElement>('section.docx')
       const pageBounds = page?.getBoundingClientRect()
@@ -234,10 +328,51 @@ export function WordCertificatePreview({
         : table.offsetWidth
       const maximumTableWidth = Math.max(minimumTableWidth, Math.floor(availablePageWidth))
 
+      const excelValues: Record<WordTableFieldKey, string> = {
+        rut: student.rut,
+        nombre: `${student.nombres} ${student.apellidos}`,
+        nota: student.nota ?? '',
+        asistencia: student.asistencia ?? '',
+        evaluacion: student.evaluacion ?? '',
+      }
+
       Array.from(dataRow.cells).forEach((cell, index) => {
-        const field = headers[index] as WordTableFieldKey
-        if (!fields.has(field)) return
+        const field = fieldsByColumn[index]
+        if (!field) return
         cell.classList.add('word-resizable-cell')
+        cell.classList.add('word-editable-value')
+        if (valueOverrides[field] !== undefined) cell.classList.add('word-manual-value')
+        cell.tabIndex = 0
+        cell.title = 'Haz clic para cambiar este valor. Borra el texto para usar el Excel.'
+        cell.setAttribute('aria-label', `Editar valor de ${headerLabels[field].trim() || defaultWordTableHeaderLabels[field]}`)
+
+        const startValueEditing = () => openEditor(
+          cell,
+          valueOverrides[field] ?? excelValues[field],
+          `Valor de ${headerLabels[field].trim() || defaultWordTableHeaderLabels[field]}. Borra el texto para usar el Excel.`,
+          (nextValue) => {
+            const value = nextValue.trim()
+            const override = value === '' || value === excelValues[field] ? null : value
+            if (override !== (valueOverrides[field] ?? null)) onValueOverrideChange(field, override)
+          },
+        )
+        const onValueClick = (event: MouseEvent) => {
+          if (event.target instanceof Element && event.target.closest('.word-cell-resize-handle')) return
+          startValueEditing()
+        }
+        const onValueKeyDown = (event: KeyboardEvent) => {
+          if (event.target !== cell) return
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            startValueEditing()
+          }
+        }
+        cell.addEventListener('click', onValueClick)
+        cell.addEventListener('keydown', onValueKeyDown)
+        cleanups.push(() => {
+          cell.removeEventListener('click', onValueClick)
+          cell.removeEventListener('keydown', onValueKeyDown)
+        })
 
         const horizontalHandle = document.createElement('button')
         horizontalHandle.type = 'button'
@@ -337,16 +472,17 @@ export function WordCertificatePreview({
 
     return () => {
       cancelled = true
+      activeCellInput?.remove()
       cleanups.forEach((cleanup) => cleanup())
       container.replaceChildren()
     }
-  }, [student, template, dataStyles, includeSenceCode, senceCodeOverride, evaluationLabel, tableLayout, onTableLayoutChange])
+  }, [student, template, dataStyles, includeSenceCode, senceCodeOverride, headerLabels, onHeaderLabelsChange, valueOverrides, onValueOverrideChange, tableLayout, onTableLayoutChange])
 
   return (
     <div className="word-preview-shell">
       {renderError && <div className="word-render-error">{renderError}</div>}
       <div className="word-document-preview" ref={previewRef} />
-      <span className="word-resize-help">Arrastra los bordes azules · la tabla se mantiene dentro de la hoja</span>
+      <span className="word-resize-help">Haz clic en un encabezado o valor para editarlo · arrastra los bordes azules para ajustar la tabla</span>
       <span className="preview-count">Certificado {current} / {total}</span>
     </div>
   )

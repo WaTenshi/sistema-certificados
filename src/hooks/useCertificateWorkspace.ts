@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { saveAs } from 'file-saver'
 import JSZip from 'jszip'
 import { parsePngWorkbook, parseWordWorkbook } from '../services/excel'
@@ -22,9 +22,13 @@ import {
 import { matchesStudent, studentName } from '../utils/students'
 import {
   copyDefaultWordDataStyles,
+  copyDefaultWordTableHeaderLabels,
   copyDefaultWordTableLayout,
   type WordDataStyles,
+  type WordTableFieldKey,
+  type WordTableHeaderLabels,
   type WordTableLayout,
+  type WordTableValueOverrides,
 } from '../utils/wordStyles'
 
 const initialProgress: ProgressState = {
@@ -34,6 +38,8 @@ const initialProgress: ProgressState = {
   total: 0,
   currentName: '',
 }
+
+const emptyWordTableValueOverrides: WordTableValueOverrides = {}
 
 export function useCertificateWorkspace() {
   const [mode, setMode] = useState<TemplateMode>('png')
@@ -60,13 +66,15 @@ export function useCertificateWorkspace() {
   const [wordTableLayout, setWordTableLayout] = useState<WordTableLayout>(copyDefaultWordTableLayout)
   const [wordSenceCodeEnabled, setWordSenceCodeEnabled] = useState(false)
   const [wordSenceCodeManual, setWordSenceCodeManual] = useState('')
-  const [wordEvaluationLabel, setWordEvaluationLabel] = useState('Evaluación')
+  const [wordTableHeaderLabels, setWordTableHeaderLabels] = useState<WordTableHeaderLabels>(copyDefaultWordTableHeaderLabels)
+  const [wordTableValueOverrides, setWordTableValueOverrides] = useState<Record<number, WordTableValueOverrides>>({})
 
   const currentSheet = sheetNames[sheetIndex]
   const activeStudents = mode === 'word'
     ? wordStudents
     : studentsBySheet[currentSheet] ?? []
   const selectedStudent = activeStudents[selectedIndex] ?? null
+  const selectedWordTableValueOverrides = wordTableValueOverrides[selectedIndex] ?? emptyWordTableValueOverrides
   const filteredStudents: IndexedStudent[] = activeStudents
     .map((student, index) => ({ student, index }))
     .filter(({ student }) => matchesStudent(student, query))
@@ -92,6 +100,7 @@ export function useCertificateWorkspace() {
     setSheetNames([])
     setSheetIndex(0)
     setWordStudents([])
+    setWordTableValueOverrides({})
     setSelectedIndex(0)
     setQuery('')
     setExcelFile(null)
@@ -162,6 +171,7 @@ export function useCertificateWorkspace() {
         const students = await parseWordWorkbook(excelFile)
         if (!students.length) throw new Error('No se encontraron alumnos válidos.')
         setWordStudents(students)
+        setWordTableValueOverrides({})
         setSelectedIndex(0)
         notify(`${students.length} alumno(s) cargado(s) correctamente.`, 'success')
       }
@@ -171,6 +181,18 @@ export function useCertificateWorkspace() {
       setBusy(false)
     }
   }
+
+  const changeWordTableValue = useCallback((field: WordTableFieldKey, value: string | null) => {
+    setWordTableValueOverrides((current) => {
+      const studentValues = { ...current[selectedIndex] }
+      if (value === null) delete studentValues[field]
+      else studentValues[field] = value
+      const next = { ...current }
+      if (Object.keys(studentValues).length) next[selectedIndex] = studentValues
+      else delete next[selectedIndex]
+      return next
+    })
+  }, [selectedIndex])
 
   async function downloadCurrent() {
     if (!selectedStudent) return
@@ -194,8 +216,9 @@ export function useCertificateWorkspace() {
           wordDataStyles,
           wordSenceCodeEnabled,
           wordSenceCodeManual,
-          wordEvaluationLabel,
+          wordTableHeaderLabels,
           wordTableLayout,
+          selectedWordTableValueOverrides,
         )
         saveAs(blob, `certificado-${baseName}.pdf`)
       }
@@ -240,8 +263,9 @@ export function useCertificateWorkspace() {
               wordDataStyles,
               wordSenceCodeEnabled,
               wordSenceCodeManual,
-              wordEvaluationLabel,
+              wordTableHeaderLabels,
               wordTableLayout,
+              wordTableValueOverrides[index] ?? emptyWordTableValueOverrides,
             ),
           )
         }
@@ -309,7 +333,8 @@ export function useCertificateWorkspace() {
     wordTableLayout,
     wordSenceCodeEnabled,
     wordSenceCodeManual,
-    wordEvaluationLabel,
+    wordTableHeaderLabels,
+    selectedWordTableValueOverrides,
     query,
     prefix,
     warningRecords,
@@ -338,7 +363,8 @@ export function useCertificateWorkspace() {
     setWordTableLayout,
     setWordSenceCodeEnabled,
     setWordSenceCodeManual,
-    setWordEvaluationLabel,
+    setWordTableHeaderLabels,
+    changeWordTableValue,
     continueWithIncompleteRecords,
     closeWarning,
     dismissFeedback: () => setFeedback(null),
